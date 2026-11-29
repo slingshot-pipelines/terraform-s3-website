@@ -75,6 +75,11 @@ resource "aws_cloudfront_origin_access_control" "site" {
   signing_protocol                  = "sigv4"
 }
 
+# AWS-managed cache policy that honours the Cache-Control headers set on the objects
+data "aws_cloudfront_cache_policy" "caching_optimized" {
+  name = "Managed-CachingOptimized"
+}
+
 # CDN that serves the website over HTTPS from the bucket
 resource "aws_cloudfront_distribution" "site" {
   enabled             = true
@@ -98,8 +103,7 @@ resource "aws_cloudfront_distribution" "site" {
     cached_methods         = ["GET", "HEAD"]
     compress               = true
 
-    # Managed-CachingOptimized: honours the Cache-Control headers set on the objects
-    cache_policy_id = "658327ea-f89d-4fab-a63d-7e88639e58f6"
+    cache_policy_id = data.aws_cloudfront_cache_policy.caching_optimized.id
   }
 
   dynamic "custom_error_response" {
