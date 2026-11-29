@@ -40,11 +40,13 @@ locals {
 
 # --- Hosting -----------------------------------------------------------------
 
+# Private bucket that stores the website files
 resource "aws_s3_bucket" "site" {
   bucket = var.name
   tags   = var.tags
 }
 
+# Blocks all public access so the bucket is only reachable through CloudFront
 resource "aws_s3_bucket_public_access_block" "site" {
   bucket = aws_s3_bucket.site.id
 
@@ -54,6 +56,7 @@ resource "aws_s3_bucket_public_access_block" "site" {
   restrict_public_buckets = true
 }
 
+# Encrypts objects at rest with S3-managed keys
 resource "aws_s3_bucket_server_side_encryption_configuration" "site" {
   bucket = aws_s3_bucket.site.id
 
@@ -64,6 +67,7 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "site" {
   }
 }
 
+# Lets CloudFront sign requests to the private S3 bucket
 resource "aws_cloudfront_origin_access_control" "site" {
   name                              = var.name
   origin_access_control_origin_type = "s3"
@@ -71,6 +75,7 @@ resource "aws_cloudfront_origin_access_control" "site" {
   signing_protocol                  = "sigv4"
 }
 
+# CDN that serves the website over HTTPS from the bucket
 resource "aws_cloudfront_distribution" "site" {
   enabled             = true
   is_ipv6_enabled     = true
@@ -148,6 +153,7 @@ data "aws_iam_policy_document" "site" {
   }
 }
 
+# Grants the CloudFront distribution read access to the bucket objects
 resource "aws_s3_bucket_policy" "site" {
   bucket = aws_s3_bucket.site.id
   policy = data.aws_iam_policy_document.site.json
@@ -157,8 +163,7 @@ resource "aws_s3_bucket_policy" "site" {
 
 # --- Deployment --------------------------------------------------------------
 
-# One object per file in the build output. Objects of files that are no longer
-# built are destroyed, which keeps the bucket in sync with the build.
+# Uploads one object per build file; files no longer built are deleted from the bucket
 resource "aws_s3_object" "site" {
   for_each = local.files
 
@@ -173,9 +178,7 @@ resource "aws_s3_object" "site" {
   depends_on = [aws_s3_bucket_policy.site]
 }
 
-# Invalidate the CDN cache whenever the contents of the bucket change. The
-# trigger is a hash of every object's content and cache header, so an unchanged
-# build does nothing.
+# Invalidates the CloudFront cache when the bucket contents (hash of etags and cache headers) change
 resource "terraform_data" "invalidation" {
   triggers_replace = sha256(join(",", [
     for key in sort(keys(aws_s3_object.site)) :
