@@ -51,3 +51,59 @@ The site must be built before `plan`/`apply`; `build_path` is validated to exist
 ## Outputs
 
 `bucket_name`, `distribution_id`, `distribution_domain_name`
+
+<!-- BEGIN_TF_DOCS -->
+## Requirements
+
+| Name | Version |
+|------|---------|
+| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.9 |
+| <a name="requirement_aws"></a> [aws](#requirement\_aws) | >= 5.0 |
+
+## Providers
+
+| Name | Version |
+|------|---------|
+| <a name="provider_aws"></a> [aws](#provider\_aws) | >= 5.0 |
+| <a name="provider_terraform"></a> [terraform](#provider\_terraform) | n/a |
+
+## Modules
+
+No modules.
+
+## Resources
+
+| Name | Type |
+|------|------|
+| [aws_cloudfront_distribution.site](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudfront_distribution) | resource |
+| [aws_cloudfront_origin_access_control.site](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudfront_origin_access_control) | resource |
+| [aws_s3_bucket.site](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket) | resource |
+| [aws_s3_bucket_policy.site](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_policy) | resource |
+| [aws_s3_bucket_public_access_block.site](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_public_access_block) | resource |
+| [aws_s3_bucket_server_side_encryption_configuration.site](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_server_side_encryption_configuration) | resource |
+| [aws_s3_object.site](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_object) | resource |
+| [terraform_data.invalidation](https://registry.terraform.io/providers/hashicorp/terraform/latest/docs/resources/data) | resource |
+| [aws_iam_policy_document.site](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
+
+## Inputs
+
+| Name | Description | Type | Default | Required |
+|------|-------------|------|---------|:--------:|
+| <a name="input_acm_certificate_arn"></a> [acm\_certificate\_arn](#input\_acm\_certificate\_arn) | ARN of an ACM certificate in us-east-1. Required when `aliases` is set; otherwise the default CloudFront certificate is used | `string` | `null` | no |
+| <a name="input_aliases"></a> [aliases](#input\_aliases) | Alternate domain names (CNAMEs) for the CloudFront distribution | `list(string)` | `[]` | no |
+| <a name="input_build_path"></a> [build\_path](#input\_build\_path) | Directory containing the built website files. Every file in it is uploaded to the bucket | `string` | n/a | yes |
+| <a name="input_default_root_object"></a> [default\_root\_object](#input\_default\_root\_object) | Object CloudFront serves for requests to the root | `string` | `"index.html"` | no |
+| <a name="input_invalidation_paths"></a> [invalidation\_paths](#input\_invalidation\_paths) | Paths to invalidate in CloudFront when the bucket contents change | `list(string)` | <pre>[<br/>  "/*"<br/>]</pre> | no |
+| <a name="input_name"></a> [name](#input\_name) | Name of the website. Used for the bucket name (`<name>`) and resource names | `string` | n/a | yes |
+| <a name="input_no_cache_files"></a> [no\_cache\_files](#input\_no\_cache\_files) | Files (matched by name or glob against the path relative to `build_path`) uploaded with `max-age=0, must-revalidate` instead of a long-lived immutable cache header | `list(string)` | <pre>[<br/>  "*.html",<br/>  "manifest.json"<br/>]</pre> | no |
+| <a name="input_spa_fallback"></a> [spa\_fallback](#input\_spa\_fallback) | When true, 403 and 404 responses are replaced with a 200 response serving `/<default_root_object>`, for single-page applications with client-side routing | `bool` | `true` | no |
+| <a name="input_tags"></a> [tags](#input\_tags) | Tags applied to all resources that support them | `map(string)` | `{}` | no |
+
+## Outputs
+
+| Name | Description |
+|------|-------------|
+| <a name="output_bucket_name"></a> [bucket\_name](#output\_bucket\_name) | Name of the S3 bucket holding the website |
+| <a name="output_distribution_domain_name"></a> [distribution\_domain\_name](#output\_distribution\_domain\_name) | Domain name of the CloudFront distribution |
+| <a name="output_distribution_id"></a> [distribution\_id](#output\_distribution\_id) | ID of the CloudFront distribution |
+<!-- END_TF_DOCS -->
