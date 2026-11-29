@@ -8,12 +8,11 @@ Because the content is uploaded by Terraform, it can never be deployed before th
 
 - A private S3 bucket (public access blocked, SSE-S3) readable only by the CloudFront distribution through origin access control
 - A CloudFront distribution (HTTPS only, optional aliases and ACM certificate, optional SPA fallback)
-- One `aws_s3_object` per file in `build_path`, with a content type and a cache header:
+- A `terraform_data` resource that, whenever the contents of `build_path` change, runs `aws s3 sync` and then `aws cloudfront create-invalidation`. An unchanged build does nothing. Files are not tracked as individual Terraform resources, so large sites don't bloat the state or slow down plans.
   - `*.html` and `manifest.json` (configurable): `public, max-age=0, must-revalidate`
   - everything else: `public, max-age=31536000, immutable`
-- A `terraform_data` resource that runs `aws cloudfront create-invalidation` whenever the content or cache headers of any object change. An unchanged build does not invalidate.
 
-Files removed from the build are deleted from the bucket on the next apply.
+Files removed from the build are deleted from the bucket (`--delete`). Content types are guessed by the AWS CLI from the file extension. Changes made to the bucket outside Terraform are not detected until the build content changes.
 
 ## Usage
 
@@ -31,7 +30,7 @@ The site must be built before `plan`/`apply`; `build_path` is validated to exist
 ## Requirements
 
 - Terraform >= 1.9, AWS provider >= 5.0
-- The AWS CLI and AWS credentials in the environment where Terraform runs (used for the invalidation `local-exec`). The apply role needs `cloudfront:CreateInvalidation` on the distribution.
+- The AWS CLI and AWS credentials in the environment where Terraform runs (used for the sync and invalidation `local-exec`). The apply role needs `s3:ListBucket`, `s3:PutObject` and `s3:DeleteObject` on the bucket, and `cloudfront:CreateInvalidation` on the distribution.
 - ACM certificates for `aliases` must be in `us-east-1`.
 
 ## Inputs
@@ -44,7 +43,7 @@ The site must be built before `plan`/`apply`; `build_path` is validated to exist
 | `acm_certificate_arn` | ACM certificate (us-east-1); required with `aliases` | `null` |
 | `default_root_object` | Object served for `/` | `"index.html"` |
 | `spa_fallback` | Serve the root object with a 200 for 403/404 responses | `true` |
-| `no_cache_files` | Names or globs uploaded with `max-age=0, must-revalidate` | `["*.html", "manifest.json"]` |
+| `no_cache_files` | `aws s3 sync` filter patterns (relative to `build_path`) uploaded with `max-age=0, must-revalidate` | `["*.html", "manifest.json"]` |
 | `invalidation_paths` | Paths invalidated when content changes | `["/*"]` |
 | `tags` | Tags for all resources | `{}` |
 

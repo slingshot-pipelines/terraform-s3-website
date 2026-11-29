@@ -1,73 +1,59 @@
 locals {
   files = fileset(var.build_path, "**")
 
-  mime_types = {
-    css         = "text/css"
-    csv         = "text/csv"
-    gif         = "image/gif"
-    html        = "text/html"
-    ico         = "image/x-icon"
-    jpeg        = "image/jpeg"
-    jpg         = "image/jpeg"
-    js          = "application/javascript"
-    json        = "application/json"
-    map         = "application/json"
-    mjs         = "application/javascript"
-    otf         = "font/otf"
-    pdf         = "application/pdf"
-    png         = "image/png"
-    svg         = "image/svg+xml"
-    ttf         = "font/ttf"
-    txt         = "text/plain"
-    webmanifest = "application/manifest+json"
-    webp        = "image/webp"
-    woff        = "font/woff"
-    woff2       = "font/woff2"
-    xml         = "application/xml"
-  }
-
-  # Files that must be revalidated on every request, matching names or globs
-  # against the path relative to build_path (and its basename)
-  no_cache = toset([
-    for f in local.files : f
-    if anytrue([
-      for pattern in var.no_cache_files :
-      can(regex("^${replace(replace(replace(pattern, ".", "\\."), "*", "[^/]*"), "?", "[^/]")}$", f)) ||
-      can(regex("^${replace(replace(replace(pattern, ".", "\\."), "*", "[^/]*"), "?", "[^/]")}$", basename(f)))
-    ])
-  ])
+  # Changes whenever any built file, the no-cache patterns or the target change
+  content_hash = sha256(join(",", concat(
+    [for f in sort(tolist(local.files)) : "${f}:${filesha256("${var.build_path}/${f}")}"],
+    var.no_cache_files,
+    [aws_s3_bucket.site.id, aws_cloudfront_distribution.site.id],
+  )))
 }
 
-# Uploads one object per build file; files no longer built are deleted from the bucket
-resource "aws_s3_object" "site" {
-  for_each = local.files
+# Syncs the build output to the bucket, then invalidates the CloudFront cache, whenever the build content changes
+resource "terraform_data" "deployment" {
+  triggers_replace = local.content_hash
 
-  bucket        = aws_s3_bucket.site.id
-  key           = each.value
-  source        = "${var.build_path}/${each.value}"
-  etag          = filemd5("${var.build_path}/${each.value}")
-  content_type  = lookup(local.mime_types, lower(element(reverse(split(".", each.value)), 0)), "application/octet-stream")
-  cache_control = contains(local.no_cache, each.value) ? "public, max-age=0, must-revalidate" : "public, max-age=31536000, immutable"
-  tags          = var.tags
-
-  depends_on = [aws_s3_bucket_policy.site]
-}
-
-# Invalidates the CloudFront cache when the bucket contents (hash of etags and cache headers) change
-resource "terraform_data" "invalidation" {
-  triggers_replace = sha256(join(",", [
-    for key in sort(keys(aws_s3_object.site)) :
-    "${key}:${aws_s3_object.site[key].etag}:${aws_s3_object.site[key].cache_control}"
-  ]))
-
+  # Static assets get a long-lived cache header; files matching no_cache_files must be revalidated.
+  # --delete removes files that are no longer in the build.
   provisioner "local-exec" {
-    command = "aws cloudfront create-invalidation --distribution-id \"$DISTRIBUTION_ID\" --paths $INVALIDATION_PATHS"
+    interpreter = ["/bin/bash", "-c"]
+    command     = <<-EOT
+      set -euo pipefail
+
+      excludes=()
+      includes=()
+      while IFS= read -r pattern; do
+        [[ -n "$pattern" ]] || continue
+        excludes+=(--exclude "$pattern")
+        includes+=(--include "$pattern")
+      done <<< "$NO_CACHE_PATTERNS"
+
+      aws s3 sync "$BUILD_PATH" "s3://$BUCKET/" --delete \
+        --cache-control "public, max-age=31536000, immutable" \
+        "$${excludes[@]}"
+
+      if (( $${#includes[@]} > 0 )); then
+        aws s3 sync "$BUILD_PATH" "s3://$BUCKET/" --delete \
+          --cache-control "public, max-age=0, must-revalidate" \
+          --exclude "*" "$${includes[@]}"
+      fi
+
+      # read does not glob, so a path like /* is passed through as is
+      read -ra paths <<< "$INVALIDATION_PATHS"
+
+      aws cloudfront create-invalidation \
+        --distribution-id "$DISTRIBUTION_ID" \
+        --paths "$${paths[@]}"
+    EOT
 
     environment = {
+      BUILD_PATH         = var.build_path
+      BUCKET             = aws_s3_bucket.site.id
       DISTRIBUTION_ID    = aws_cloudfront_distribution.site.id
       INVALIDATION_PATHS = join(" ", var.invalidation_paths)
+      NO_CACHE_PATTERNS  = join("\n", var.no_cache_files)
     }
   }
 
-  depends_on = [aws_s3_object.site]
+  depends_on = [aws_s3_bucket_policy.site]
 }

@@ -2,6 +2,9 @@
 resource "aws_s3_bucket" "site" {
   bucket = var.name
   tags   = var.tags
+
+  # The content is deployed from the build output, so it can be recreated; allow destroying a non-empty bucket
+  force_destroy = true
 }
 
 # Blocks all public access so the bucket is only reachable through CloudFront

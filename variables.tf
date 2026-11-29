@@ -38,7 +38,7 @@ variable "spa_fallback" {
 }
 
 variable "no_cache_files" {
-  description = "Files (matched by name or glob against the path relative to `build_path`) uploaded with `max-age=0, must-revalidate` instead of a long-lived immutable cache header"
+  description = "`aws s3 sync` filter patterns, relative to `build_path`, for files uploaded with `max-age=0, must-revalidate` instead of a long-lived immutable cache header"
   type        = list(string)
   default     = ["*.html", "manifest.json"]
 }
