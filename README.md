@@ -80,8 +80,7 @@ No modules.
 | [aws_s3_bucket_policy.site](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_policy) | resource |
 | [aws_s3_bucket_public_access_block.site](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_public_access_block) | resource |
 | [aws_s3_bucket_server_side_encryption_configuration.site](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_server_side_encryption_configuration) | resource |
-| [aws_s3_object.site](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_object) | resource |
-| [terraform_data.invalidation](https://registry.terraform.io/providers/hashicorp/terraform/latest/docs/resources/data) | resource |
+| [terraform_data.deployment](https://registry.terraform.io/providers/hashicorp/terraform/latest/docs/resources/data) | resource |
 | [aws_cloudfront_cache_policy.caching_optimized](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/cloudfront_cache_policy) | data source |
 | [aws_iam_policy_document.site](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
 
@@ -95,7 +94,7 @@ No modules.
 | <a name="input_default_root_object"></a> [default\_root\_object](#input\_default\_root\_object) | Object CloudFront serves for requests to the root | `string` | `"index.html"` | no |
 | <a name="input_invalidation_paths"></a> [invalidation\_paths](#input\_invalidation\_paths) | Paths to invalidate in CloudFront when the bucket contents change | `list(string)` | <pre>[<br/>  "/*"<br/>]</pre> | no |
 | <a name="input_name"></a> [name](#input\_name) | Name of the website. Used for the bucket name (`<name>`) and resource names | `string` | n/a | yes |
-| <a name="input_no_cache_files"></a> [no\_cache\_files](#input\_no\_cache\_files) | Files (matched by name or glob against the path relative to `build_path`) uploaded with `max-age=0, must-revalidate` instead of a long-lived immutable cache header | `list(string)` | <pre>[<br/>  "*.html",<br/>  "manifest.json"<br/>]</pre> | no |
+| <a name="input_no_cache_files"></a> [no\_cache\_files](#input\_no\_cache\_files) | `aws s3 sync` filter patterns, relative to `build_path`, for files uploaded with `max-age=0, must-revalidate` instead of a long-lived immutable cache header | `list(string)` | <pre>[<br/>  "*.html",<br/>  "manifest.json"<br/>]</pre> | no |
 | <a name="input_spa_fallback"></a> [spa\_fallback](#input\_spa\_fallback) | When true, 403 and 404 responses are replaced with a 200 response serving `/<default_root_object>`, for single-page applications with client-side routing | `bool` | `true` | no |
 | <a name="input_tags"></a> [tags](#input\_tags) | Tags applied to all resources that support them | `map(string)` | `{}` | no |
 
