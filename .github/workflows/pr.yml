@@ -50,16 +50,18 @@ jobs:
       COMPONENT: ${{ matrix.COMPONENT }}
     secrets: inherit
 
-  check-github-action:
+  check-terraform-module:
     needs:
       - detect-changes
-    if: ${{ contains(needs.detect-changes.outputs.changed-component-types, '"github-action"') }}
-    uses: slingshot-pipelines/workflows/.github/workflows/check-github-action.yml@check-github-action/v0
+    if: ${{ contains(needs.detect-changes.outputs.changed-component-types, '"terraform-module"') }}
+    uses: slingshot-pipelines/workflows/.github/workflows/check-terraform-module.yml@check-terraform-module/v0
     strategy:
       matrix:
-        COMPONENT: ${{ fromJSON(needs.detect-changes.outputs.changed-components-by-type).github-action }}
+        COMPONENT: ${{ fromJSON(needs.detect-changes.outputs.changed-components-by-type).terraform-module }}
     with:
       COMPONENT: ${{ matrix.COMPONENT }}
+      TERRAFORM_VERSION: ${{ vars.TERRAFORM_VERSION }}
+      TERRAGRUNT_VERSION: ${{ vars.TERRAGRUNT_VERSION }}
     secrets: inherit
 
   pr-ready:
@@ -67,7 +69,7 @@ jobs:
       - detect-changes
       - check-components
       - check-github-workflows
-      - check-github-action
+      - check-terraform-module
     runs-on: ubuntu-latest
     if: ${{ always() }}
     steps:

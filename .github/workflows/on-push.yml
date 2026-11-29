@@ -32,3 +32,15 @@ jobs:
         name: Detect changed components
         id: components-changed
         uses: slingshot-pipelines/action-components-changed@v1
+
+  release-terraform-module:
+    needs:
+      - detect-changes
+    if: ${{ contains(needs.detect-changes.outputs.changed-component-types, '"terraform-module"') }}
+    uses: slingshot-pipelines/workflows/.github/workflows/release-terraform-module.yml@release-terraform-module/v0
+    strategy:
+      matrix:
+        COMPONENT: ${{ fromJSON(needs.detect-changes.outputs.changed-components-by-type).terraform-module }}
+    with:
+      COMPONENT: ${{ matrix.COMPONENT }}
+    secrets: inherit
