@@ -4,3 +4,5 @@
 .terragrunt-cache/
 .terragrunt-stack/
 dist/
+.terraform/
+.terraform.lock.hcl
